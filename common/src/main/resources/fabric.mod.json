@@ -3,7 +3,7 @@
 	"id": "oneauras-cps-counter",
 	"version": "${version}",
 	"name": "oneaura's cps counter",
-	"description": "Fully rewritten: a clean, highly customizable CPS counter. Drag it anywhere with corner and edge snapping, restyle it with a live preview, and open the settings with Right Shift, /cpscounter or Mod Menu.",
+	"description": "Highly customizable CPS counter for the modern versions, now fully rewritten.",
 	"authors": [
 		"oneaura"
 	],
