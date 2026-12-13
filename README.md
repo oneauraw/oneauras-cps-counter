@@ -4,38 +4,9 @@
 
 # oneaura's cps counter
 
-A clean, highly customizable CPS counter for Fabric. Version 2 is a full rewrite.
-
-[Download](https://github.com/oneauraw/oneauras-cps-counter/releases/latest) · [Report an issue](https://github.com/oneauraw/oneauras-cps-counter/issues) · [oneaura.lol](https://oneaura.lol/)
+Highly customizable CPS counter for the modern versions, now fully rewritten.
 
 </div>
-
-## Features
-
-- **Draggable HUD.** Put the counter anywhere. It snaps to the screen's corners, edges and center while you drag it.
-- **Four modes:** left clicks, right clicks, both side by side (`7 | 3 CPS`), or both added into one number.
-- **Colors** for the text, the separator, the background and the border. Pick them with hue, saturation, brightness and opacity sliders, or from the 16 Minecraft colors. There's also an animated rainbow mode.
-- **Your own text:** set a prefix, suffix and separator, or pick a ready-made style (`7 CPS`, `CPS: 7`, `[7]`, `7 c/s`).
-- **Background box and border**, with adjustable padding. Scale the counter from 0.5x to 3x and turn the text shadow on or off.
-- **Live preview** of every change in the settings screen.
-- **One jar for every supported version**, with no config library needed.
-
-## Usage
-
-Open the settings with **Right Shift**, `/cpscounter` or from [Mod Menu](https://modrinth.com/mod/modmenu). To rebind the key, go to Controls → Key Binds → *oneaura's cps counter*.
-
-On the **Position** tab, **Move HUD** hides the panel so you can drag the counter freely. Right-click the counter to reset it to the top-left corner, and press Esc when you're done.
-
-Settings are saved to `config/oneauras-cps-counter.json`.
-
-## Requirements
-
-| | |
-| :--- | :--- |
-| Minecraft | 1.21 – 1.21.11, 26.1 – 26.4 |
-| Loader | [Fabric Loader](https://fabricmc.net/use/) 0.15.11 or newer |
-| Dependencies | [Fabric API](https://modrinth.com/mod/fabric-api) |
-| Optional | [Mod Menu](https://modrinth.com/mod/modmenu) |
 
 ## Building
 
@@ -88,7 +59,3 @@ Minecraft's code changes between versions, so the mod is split into:
 ## Releasing
 
 Change `version` in `gradle.properties` and push to the default branch. GitHub Actions builds the jar and publishes release `v<version>` with the jar attached. The release description lists the commits since the previous release. Pushes that don't change the version are built and tested, but not released.
-
-## License
-
-[MIT](LICENSE)
