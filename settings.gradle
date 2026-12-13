@@ -1,0 +1,16 @@
+pluginManagement {
+	repositories {
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'oneauras-cps-counter'
+
+// common: version-independent code (GUI, HUD, config, click counting).
+// mcXXXX: thin adapters compiled against one Minecraft API range each; all are merged into one jar.
+include 'stubs', 'common', 'mc1210', 'mc1216', 'mc1219', 'mc261', 'mc262', 'mc263', 'mc264'

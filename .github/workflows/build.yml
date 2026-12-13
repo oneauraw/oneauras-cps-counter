@@ -1,0 +1,52 @@
+# Builds and tests every push and pull request. On the default branch, a version that has no release yet
+# (the `version` in gradle.properties) is published as release v<version> with the jar attached and the
+# commits since the previous release as its description. To release: bump the version and push.
+
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # to create the release
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # all history and tags, for the release notes
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v6 # caches Gradle and the Minecraft downloads between runs
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build
+      - name: capture build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Artifacts
+          path: build/libs/
+      - name: release
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(sed -n 's/^version=//p' gradle.properties)"
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "$tag is already released; bump the version in gradle.properties to release again."
+            exit 0
+          fi
+          previous=$(git describe --tags --abbrev=0 2> /dev/null || true)
+          git log --no-merges --pretty='- %s (%h)' "${previous:+$previous..}HEAD" > notes.md
+          gh release create "$tag" "build/libs/oneauras-cps-counter-$tag.jar" \
+            --title "$tag" --notes-file notes.md --target "$GITHUB_SHA"

@@ -1,0 +1,107 @@
+plugins {
+	id 'base'
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+}
+
+// 1.21.x is obfuscated (remapped to intermediary), 26.x is not. Each module compiles against the oldest
+// version of its range; `-P<module>.mc=<version>` rebuilds it against another one (scripts/verify-versions.sh).
+def modules = [
+	mc1210: [mc: '1.21',   remap: true,  java: 21], // 1.21   - 1.21.5
+	mc1216: [mc: '1.21.6', remap: true,  java: 21], // 1.21.6 - 1.21.8
+	mc1219: [mc: '1.21.9', remap: true,  java: 21], // 1.21.9 - 1.21.11
+	mc261:  [mc: '26.1',   remap: false, java: 25], // 26.1   - 26.1.2
+	mc262:  [mc: '26.2',   remap: false, java: 25], // 26.2          (screens moved into Minecraft.gui)
+	mc263:  [mc: '26.3',   remap: false, java: 25], // 26.3          (input moved from GLFW to SDL3)
+	mc264:  [mc: '26.4',   remap: false, java: 25], // 26.4+         (render calls lost their mouse/delta args)
+]
+
+subprojects {
+	apply plugin: 'java'
+	group = rootProject.group
+	version = rootProject.version
+
+	repositories {
+		maven { url = 'https://maven.fabricmc.net/' }
+		mavenCentral()
+	}
+
+	java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+	tasks.withType(JavaCompile).configureEach {
+		options.encoding = 'UTF-8'
+		options.release = 21
+	}
+}
+
+project(':common') {
+	dependencies {
+		compileOnly "net.fabricmc:fabric-loader:${loader_version}"
+		compileOnly 'com.google.code.gson:gson:2.10.1' // the oldest Gson any supported Minecraft ships
+		compileOnly 'org.slf4j:slf4j-api:2.0.9'
+		compileOnly 'org.lwjgl:lwjgl-glfw:3.3.3' // input up to 26.2, oldest LWJGL that runs it (1.21)
+		compileOnly project(':stubs')
+		testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+		testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	}
+	configurations.testImplementation.extendsFrom(configurations.compileOnly)
+	test.useJUnitPlatform()
+
+	processResources {
+		def version = project.version
+		inputs.property 'version', version
+		filesMatching('fabric.mod.json') { expand 'version': version }
+	}
+}
+
+configurations { bundled { canBeConsumed = false; transitive = false } }
+
+dependencies {
+	bundled project(':common')
+	modules.each { name, m -> bundled project(path: ":$name", configuration: 'bundleElements') }
+}
+
+// The one jar: common + every version adapter.
+def shippedJar = tasks.register('jar', Jar) {
+	def bundled = configurations.bundled
+	dependsOn bundled
+	archiveBaseName = rootProject.name
+	archiveVersion = "v${version}" // oneauras-cps-counter-v2.0.0.jar, named like its release tag
+	destinationDirectory = layout.buildDirectory.dir('libs')
+	duplicatesStrategy = DuplicatesStrategy.FAIL
+	from({ bundled.collect { zipTree(it) } }) { exclude 'META-INF/MANIFEST.MF' }
+	from('LICENSE')
+}
+
+tasks.named('assemble') { dependsOn shippedJar }
+
+modules.each { name, m ->
+	project(":$name") {
+		apply plugin: m.remap ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+		def mc = findProperty("${name}.mc") ?: m.mc
+		def mod = m.remap ? 'modImplementation' : 'implementation'
+
+		dependencies {
+			minecraft "com.mojang:minecraft:$mc"
+			if (m.remap) mappings loom.officialMojangMappings()
+			add(mod, "net.fabricmc:fabric-loader:${loader_version}")
+			add(mod, "net.fabricmc.fabric-api:fabric-api:${property("fapi_$mc")}")
+			compileOnly project(':common')
+		}
+
+		tasks.withType(JavaCompile).configureEach { options.release = m.java }
+		// 1.21.11 renamed ResourceLocation to Identifier (same class at runtime); mc1219 picks the matching Id.java
+		if (name == 'mc1219') sourceSets.main.java.srcDir(mc == '1.21.11' ? 'src/identifier/java' : 'src/resourcelocation/java')
+
+		configurations { bundleElements { canBeConsumed = true; canBeResolved = false } }
+		artifacts { bundleElements(tasks.named(m.remap ? 'remapJar' : 'jar')) }
+
+		// runClient plays the shipped jar from run/mods, so it tests exactly what users install
+		def modFile = "${rootProject.name}.jar"
+		def runMods = tasks.register('prepareRunMods', Copy) {
+			from(shippedJar)
+			into(layout.projectDirectory.dir('run/mods'))
+			rename { modFile }
+		}
+		tasks.named('runClient') { dependsOn runMods }
+	}
+}
